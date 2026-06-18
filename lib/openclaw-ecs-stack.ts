@@ -1,5 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import {
+  aws_autoscaling as autoscaling,
   aws_ec2 as ec2,
   aws_ecs as ecs,
   aws_efs as efs,
@@ -39,6 +40,8 @@ export class OpenclawEcsStack extends cdk.Stack {
       minCapacity: desiredCount > 0 ? 1 : 0,
       maxCapacity: 2,
       desiredCapacity: desiredCount > 0 ? 1 : 0,
+      maxInstanceLifetime: cdk.Duration.days(7),
+      updatePolicy: autoscaling.UpdatePolicy.rollingUpdate(),
     });
 
     // Security group for OpenClaw (allow RFC1918 access to gateway port)
