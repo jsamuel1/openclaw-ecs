@@ -26,15 +26,27 @@ jobs:
         with:
           aws-region: ${{ env.CODEBUILD_REGION }}
 
-      - name: Install AWS CLI
+      - name: Install AWS CLI (sudo-free)
         run: |
-          curl -sL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
-          unzip -q /tmp/awscliv2.zip -d /tmp
-          sudo /tmp/aws/install --update
+          if command -v aws >/dev/null 2>&1; then aws --version; exit 0; fi
+          arch=$(uname -m); case "$arch" in aarch64|arm64) a=aarch64;; *) a=x86_64;; esac
+          curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$a.zip" -o /tmp/awscliv2.zip
+          if command -v unzip >/dev/null 2>&1; then
+            (cd /tmp && unzip -q awscliv2.zip)
+          else
+            (cd /tmp && python3 -m zipfile -e awscliv2.zip .)
+            chmod -R +x /tmp/aws/install /tmp/aws/dist
+          fi
+          /tmp/aws/install --install-dir "$HOME/.aws-cli" --bin-dir "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/aws" --version
 
       - name: Upload source to S3
         run: |
-          sudo apt-get update && sudo apt-get install -y zip
+          if ! command -v zip >/dev/null 2>&1; then
+            # sudo is unavailable on the CI runners (no-new-privileges); jobs run as root.
+            apt-get update && apt-get install -y zip
+          fi
           zip -r /tmp/source.zip . -x '*.git*'
           aws s3 cp /tmp/source.zip s3://openclaw-codebuild-source-${{ secrets.AWS_ACCOUNT_ID }}/source.zip --region ${{ env.CODEBUILD_REGION }}
 
